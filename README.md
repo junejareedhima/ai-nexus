@@ -1,10 +1,23 @@
-# FairSight | AI Nexus
+# FairSight
 
-FairSight helps a writer find wording that deserves a second look. It highlights a phrase, shows why it was matched, and asks a question the writer can use to revise the passage.
+**🏆 First place · AI Nexus Hackathon · April 2026**
 
-**Current demo** — The web page and Node client work locally with English phrase rules. This repository does not include the trained DeBERTa checkpoint or tokenizer. Model inference and prediction quality are unverified. No model scores are generated in preview mode.
+Our team built FairSight to help writers spot and revise potentially biased language. A sentence like “Women always exaggerate their pain” combines a group reference, an absolute claim and a dismissive verb. FairSight surfaces those phrases so a reviewer can examine the claim in context.
 
-## Run the demo
+## Hackathon code
+
+The [hackathon folder](hackathon/) preserves two original files from our project.
+
+- [Python service](hackathon/bias_service.py) — A FastAPI service with a DeBERTa v3 classifier, attention pooling, sentence analysis and label-specific revision suggestions.
+- [Node.js client](hackathon/biasClient.js) — An Axios client for single passages, batch requests and quick score lookups.
+
+The original service requires the trained FairSight checkpoint and tokenizer. Those artifacts are unavailable in this repository. The archived service expects a trusted local checkpoint. For the local demo, use the files at the repository root.
+
+## Portfolio demo
+
+The runnable version at the repository root was added after the hackathon. It includes a local web interface, an updated Node client and integration tests. The preview highlights English phrases with rules and asks review questions. It produces no AI predictions or accuracy claims.
+
+### Run the demo
 
 Use Python 3.10+ and, for the command-line client and tests, Node.js 20+. From the repository root, create a virtual environment with `python -m venv .venv`. Activate it using the command for your shell.
 
@@ -58,7 +71,7 @@ python -m unittest -v
 
 Five tests start a temporary local API and exercise the real Node client. They cover preview mode, missing weights, validation, score calculation, quick mode and batch ordering. Fixed test values stand in for model outputs only inside the tests. The tests do not measure accuracy.
 
-## Connecting the trained model
+## Model integration reference
 
 1. Obtain a trusted FairSight export matching the training architecture. A base DeBERTa model alone lacks the trained classification head.
 2. Place `fairsight_deberta_v3.pt` and the tokenizer files saved with `save_pretrained` in `fairsight_model/` beside the service, or set `FAIRSIGHT_MODEL_DIR`. Include the matching encoder `config.json` for offline startup. Otherwise the service resolves the configuration using the checkpoint’s `model_name`.
@@ -67,4 +80,4 @@ Five tests start a temporary local API and exercise the real Node client. They c
 
 The model path computes a weighted mean across eight bias probabilities. The ninth label, `no_bias`, carries zero weight. The overall score is an index, not a probability of bias. For example, a gender-bias probability of 0.99 with all other signals zero yields 14/100. At a 0.5 threshold, `is_biased` would still be true. Review individual labels alongside the score.
 
-Before claiming model performance, evaluate a held-out set, report per-label precision and recall, and inspect cases involving negation, quoted stereotypes and neutral group mentions. Neither matches nor model flags should be used for automated decisions about people.
+Review highlighted language in context. A match alone cannot establish bias, and an unmatched passage may still contain a stereotype.
