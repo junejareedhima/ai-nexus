@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FairSight · Language review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6ef;color:#162f30;font:17px/1.55 system-ui,sans-serif}
+main{max-width:820px;margin:auto;padding:4vh 5vw 6vh}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #a9bbb5;padding-bottom:14px}
+strong{font-size:21px;letter-spacing:-.7px}a{color:#086454}h1{font:normal clamp(36px,6vw,56px)/1.06 Georgia,serif;letter-spacing:-1px;margin:32px 0 12px}
+p{margin:10px 0 18px}label,small{font-size:14px;font-weight:600}button,textarea{font:inherit;border-radius:9px}
+textarea{display:block;width:100%;padding:16px;margin:8px 0 15px;border:1px solid #78938e;min-height:120px;resize:vertical}
+button{padding:10px 16px;color:white;background:#07594d;border:none;cursor:pointer}button:disabled{opacity:.6}
+#sample{color:#07594d;background:transparent;text-decoration:underline}section{margin-top:24px;border-top:1px solid #a9bbb5;padding-top:16px}
+h2{font-size:20px;margin:0 0 10px}mark{background:#ffe29e;color:inherit;border-radius:3px}#copy{white-space:pre-wrap;overflow-wrap:anywhere}
+li{font-size:15px;margin:5px 0;overflow-wrap:anywhere}ul{padding-left:22px}small{color:#315e55}
+</style>
+<main>
+<header><strong>FairSight</strong><small>AI Nexus &nbsp; / &nbsp; <a href="/docs">API docs</a></small></header>
+<h1>Which phrases deserve a closer look?</h1>
+<p>This preview highlights wording you may want to review. It uses phrase rules only. A match alone says nothing about intent or fairness.</p>
+<form>
+<label for="text">Try a sample or paste a fictional passage</label>
+<textarea id="text" required maxlength="4000">Women always exaggerate their pain.</textarea>
+<button>Review wording</button><button type="button" id="sample">Try a neutral example</button>
+</form>
+<section aria-live="polite">
+<h2 id="title">Phrase review</h2>
+<div id="copy"></div>
+<ul id="list"></ul>
+<small id="status">No AI score is generated in this preview.</small>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const form = document.querySelector("form");
+const tips = {
+  absolute_quantifier: "Does the evidence support an absolute claim?",
+  demographic_target: "Is this group reference relevant and specific?",
+  dismissiveness: "Could this wording dismiss someone’s experience?",
+  racial_biology: "Does the text imply a biological difference without evidence?"
+};
+let revision = 0;
+function reset() {
+  revision++;
+  el("title").textContent = "Ready for review";
+  el("copy").replaceChildren();
+  el("list").replaceChildren();
+}
+el("text").oninput = reset;
+el("sample").onclick = () => {
+  el("text").value = "The team recorded the patient’s description of pain.";
+  form.requestSubmit();
+};
+form.onsubmit = async e => {
+  e.preventDefault();
+  reset();
+  const current = revision;
+  const text = el("text").value.trim();
+  if (!text) { el("title").textContent = "Enter a passage first."; return; }
+  try {
+    const res = await fetch("/preview", {method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text}), signal:AbortSignal.timeout(10000)});
+    if (!res.ok) throw Error();
+    const {matches} = await res.json();
+    if (current !== revision) return;
+    el("title").textContent = matches.length ? "Phrases to review (" + matches.length + ")" : "No phrases matched these rules.";
+    let offset = 0;
+    const chars = Array.from(text);
+    for (const hit of matches) {
+      const item = document.createElement("li");
+      item.textContent = "“" + hit.phrase + "” — " + tips[hit.category];
+      el("list").append(item);
+      if (hit.start < offset) continue;
+      const mark = document.createElement("mark");
+      mark.textContent = hit.phrase;
+      el("copy").append(chars.slice(offset, hit.start).join(""), mark);
+      offset = hit.end;
+    }
+    el("copy").append(chars.slice(offset).join(""));
+  } catch {
+    if (current === revision) el("title").textContent = "Preview unavailable. Check the local API.";
+  }
+};
+form.requestSubmit();
+</script>
+</html>
